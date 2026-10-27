@@ -149,6 +149,76 @@ class QuestionnaireTest extends TestCase
             ->assertJsonCount(3, 'editable_periods');
     }
 
+    public function test_reusable_attachments_suggests_most_recent_prior_period(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        Carbon::setTestNow('2026-09-15');
+        $this->actingAsPuskesmas();
+
+        $this->postJson('/api/questionnaire/submissions', [
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertOk();
+        $this->post('/api/questionnaire/items/1/attachments', [
+            'files' => [\Illuminate\Http\UploadedFile::fake()->create('pernyataan.pdf', 50, 'application/pdf')],
+        ])->assertOk();
+
+        Carbon::setTestNow('2026-10-10');
+
+        $response = $this->getJson('/api/questionnaire/attachments/reusable')->assertOk();
+        $data = $response->json();
+
+        $this->assertArrayHasKey('1', $data);
+        $this->assertSame(9, $data['1']['periode_bulan']);
+        $this->assertCount(1, $data['1']['attachments']);
+    }
+
+    public function test_reuse_attachment_copies_file_into_target_period(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        Carbon::setTestNow('2026-09-15');
+        $this->actingAsPuskesmas();
+
+        $this->postJson('/api/questionnaire/submissions', [
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertOk();
+        $uploadResponse = $this->post('/api/questionnaire/items/1/attachments', [
+            'files' => [\Illuminate\Http\UploadedFile::fake()->create('pernyataan.pdf', 50, 'application/pdf')],
+        ])->assertOk();
+        $sourceId = $uploadResponse->json('0.id');
+
+        Carbon::setTestNow('2026-10-10');
+
+        $this->postJson('/api/questionnaire/items/1/attachments/reuse', [
+            'attachment_id' => $sourceId,
+        ])->assertOk()->assertJsonPath('original_name', 'pernyataan.pdf');
+
+        $this->getJson('/api/questionnaire/submissions/current')
+            ->assertOk()
+            ->assertJsonCount(1, 'submission.attachments');
+    }
+
+    public function test_cannot_reuse_another_puskesmas_attachment(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        Carbon::setTestNow('2026-09-15');
+        $puskesmasA = Puskesmas::factory()->create();
+        $this->actingAsPuskesmas($puskesmasA);
+        $this->postJson('/api/questionnaire/submissions', [
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertOk();
+        $uploadResponse = $this->post('/api/questionnaire/items/1/attachments', [
+            'files' => [\Illuminate\Http\UploadedFile::fake()->create('pernyataan.pdf', 50, 'application/pdf')],
+        ])->assertOk();
+        $sourceId = $uploadResponse->json('0.id');
+
+        Carbon::setTestNow('2026-10-10');
+        $this->actingAsPuskesmas();
+
+        $this->postJson('/api/questionnaire/items/1/attachments/reuse', [
+            'attachment_id' => $sourceId,
+        ])->assertStatus(403);
+    }
+
     public function test_dinas_cannot_access_puskesmas_questionnaire_endpoints(): void
     {
         $this->actingAsDinas();

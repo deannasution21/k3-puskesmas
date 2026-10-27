@@ -11,6 +11,7 @@ use App\Models\ObservationSubmission;
 use App\Support\Periode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ObservationController extends Controller
@@ -151,6 +152,90 @@ class ObservationController extends Controller
         });
 
         return response()->json($attachments->values());
+    }
+
+    /**
+     * Daftar lampiran dari periode sebelumnya (per item) yang bisa dipakai
+     * lagi tanpa upload ulang, untuk periode target saat ini.
+     */
+    public function reusableAttachments(Request $request)
+    {
+        $puskesmasId = $request->user()->puskesmas_id;
+
+        [$bulan, $tahun] = $this->resolveRequestedPeriode($request->query('periode'));
+        $targetValue = $tahun * 12 + $bulan;
+
+        $priorSubmissions = ObservationSubmission::where('puskesmas_id', $puskesmasId)
+            ->whereRaw('(periode_tahun * 12 + periode_bulan) < ?', [$targetValue])
+            ->whereHas('attachments')
+            ->with('attachments')
+            ->orderByDesc('periode_tahun')
+            ->orderByDesc('periode_bulan')
+            ->get();
+
+        $byItem = [];
+        foreach ($priorSubmissions as $submission) {
+            foreach ($submission->attachments as $attachment) {
+                if (isset($byItem[$attachment->item_id])) {
+                    continue;
+                }
+
+                $byItem[$attachment->item_id]['periode_bulan'] = $submission->periode_bulan;
+                $byItem[$attachment->item_id]['periode_tahun'] = $submission->periode_tahun;
+                $byItem[$attachment->item_id]['attachments'][] = [
+                    'id' => $attachment->id,
+                    'original_name' => $attachment->original_name,
+                    'mime_type' => $attachment->mime_type,
+                    'size' => $attachment->size,
+                ];
+            }
+        }
+
+        return response()->json($byItem);
+    }
+
+    /**
+     * Pakai lagi lampiran dari periode sebelumnya untuk periode target saat
+     * ini — berkas disalin (bukan dipindah/direferensikan) supaya aman
+     * dihapus/dikelola secara independen per periode.
+     */
+    public function reuseAttachment(Request $request, ObservationItem $item)
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'attachment_id' => ['required', 'integer', 'exists:observation_answer_attachments,id'],
+            'periode_bulan' => ['nullable', 'integer', 'between:1,12'],
+            'periode_tahun' => ['nullable', 'integer', 'min:2020'],
+        ]);
+
+        [$bulan, $tahun] = $this->resolveTargetPeriode($data['periode_bulan'] ?? null, $data['periode_tahun'] ?? null);
+
+        $source = ObservationAnswerAttachment::with('submission')->findOrFail($data['attachment_id']);
+        abort_unless($source->submission->puskesmas_id === $user->puskesmas_id, 403);
+        abort_unless($source->item_id === $item->id, 422, 'Lampiran tidak sesuai item.');
+
+        $submission = ObservationSubmission::firstOrCreate(
+            ['puskesmas_id' => $user->puskesmas_id, 'periode_bulan' => $bulan, 'periode_tahun' => $tahun],
+            ['user_id' => $user->id],
+        );
+
+        $extension = pathinfo($source->path, PATHINFO_EXTENSION);
+        $newPath = "observation-attachments/{$submission->puskesmas_id}/{$submission->id}/{$item->id}/"
+            .Str::random(40).($extension ? ".{$extension}" : '');
+
+        Storage::disk('local')->copy($source->path, $newPath);
+
+        $attachment = $submission->attachments()->create([
+            'item_id' => $item->id,
+            'uploaded_by' => $user->id,
+            'original_name' => $source->original_name,
+            'path' => $newPath,
+            'mime_type' => $source->mime_type,
+            'size' => $source->size,
+        ]);
+
+        return response()->json($attachment);
     }
 
     public function destroyAttachment(Request $request, ObservationAnswerAttachment $attachment)

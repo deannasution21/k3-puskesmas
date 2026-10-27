@@ -23,7 +23,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/submissions', [QuestionnaireController::class, 'store']);
         Route::get('/submissions', [QuestionnaireController::class, 'history']);
         Route::get('/submissions/{periode}', [QuestionnaireController::class, 'show']);
+        Route::get('/attachments/reusable', [QuestionnaireController::class, 'reusableAttachments']);
         Route::post('/items/{item}/attachments', [QuestionnaireController::class, 'uploadAttachment']);
+        Route::post('/items/{item}/attachments/reuse', [QuestionnaireController::class, 'reuseAttachment']);
         Route::delete('/attachments/{attachment}', [QuestionnaireController::class, 'destroyAttachment']);
     });
 
@@ -33,7 +35,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/submissions', [ObservationController::class, 'store']);
         Route::get('/submissions', [ObservationController::class, 'history']);
         Route::get('/submissions/{periode}', [ObservationController::class, 'show']);
+        Route::get('/attachments/reusable', [ObservationController::class, 'reusableAttachments']);
         Route::post('/items/{item}/attachments', [ObservationController::class, 'uploadAttachment']);
+        Route::post('/items/{item}/attachments/reuse', [ObservationController::class, 'reuseAttachment']);
         Route::delete('/attachments/{attachment}', [ObservationController::class, 'destroyAttachment']);
     });
 

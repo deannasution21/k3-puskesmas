@@ -6,7 +6,7 @@ import api from '../../lib/api'
 import { formatPeriode, periodeKey } from '../../lib/periode'
 import { extractErrorMessage } from '../../lib/errors'
 import ObservationForm, { type ObservationAnswer } from '../../components/ObservationForm.vue'
-import { groupAttachmentsByItem, type Attachment } from '../../lib/attachments'
+import { groupAttachmentsByItem, type Attachment, type ReusableInfo } from '../../lib/attachments'
 
 interface Item {
   id: number
@@ -26,6 +26,7 @@ interface EditablePeriode {
 const items = ref<Item[]>([])
 const answers = ref<Record<number, ObservationAnswer>>({})
 const attachmentsByItem = ref<Record<number, Attachment[]>>({})
+const reusableByItem = ref<Record<number, ReusableInfo>>({})
 const tanggalObservasi = ref('')
 const periodeBulan = ref(0)
 const periodeTahun = ref(0)
@@ -37,14 +38,17 @@ const error = ref('')
 
 async function load(periode?: string) {
   loading.value = true
-  const [itemsRes, currentRes] = await Promise.all([
+  const params = periode ? { periode } : {}
+  const [itemsRes, currentRes, reusableRes] = await Promise.all([
     api.get('/api/observation/items'),
-    api.get('/api/observation/submissions/current', { params: periode ? { periode } : {} }),
+    api.get('/api/observation/submissions/current', { params }),
+    api.get('/api/observation/attachments/reusable', { params }),
   ])
   items.value = itemsRes.data
   periodeBulan.value = currentRes.data.periode_bulan
   periodeTahun.value = currentRes.data.periode_tahun
   editablePeriods.value = currentRes.data.editable_periods ?? []
+  reusableByItem.value = reusableRes.data
 
   const submission = currentRes.data.submission
   tanggalObservasi.value = submission?.tanggal_observasi?.slice(0, 10) ?? ''
@@ -203,6 +207,7 @@ onMounted(load)
         v-model="answers"
         :attachments="attachmentsByItem"
         :periode="{ bulan: periodeBulan, tahun: periodeTahun }"
+        :reusable="reusableByItem"
         @attachment-uploaded="onAttachmentUploaded"
         @attachment-deleted="onAttachmentDeleted"
       />

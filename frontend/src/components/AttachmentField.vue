@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import api from '../lib/api'
-import { formatFileSize, type Attachment } from '../lib/attachments'
+import { formatFileSize, type Attachment, type ReusableInfo } from '../lib/attachments'
+import { formatPeriodeSingkat } from '../lib/periode'
 
 const props = defineProps<{
   kind: 'questionnaire' | 'observation'
@@ -9,6 +10,7 @@ const props = defineProps<{
   attachments: Attachment[]
   readonly?: boolean
   periode?: { bulan: number; tahun: number }
+  reusable?: ReusableInfo | null
 }>()
 
 const emit = defineEmits<{
@@ -17,6 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const uploading = ref(false)
+const reusingId = ref<number | null>(null)
 const error = ref('')
 
 function isImage(mime: string) {
@@ -45,6 +48,24 @@ async function onFilesPicked(e: Event) {
   } finally {
     uploading.value = false
     input.value = ''
+  }
+}
+
+async function reuse(file: { id: number; original_name: string }) {
+  reusingId.value = file.id
+  error.value = ''
+  try {
+    const body: Record<string, unknown> = { attachment_id: file.id }
+    if (props.periode) {
+      body.periode_bulan = props.periode.bulan
+      body.periode_tahun = props.periode.tahun
+    }
+    const { data } = await api.post(`/api/${props.kind}/items/${props.itemId}/attachments/reuse`, body)
+    emit('uploaded', props.itemId, [data])
+  } catch (err) {
+    error.value = (err as any)?.response?.data?.message ?? 'Gagal memakai lampiran.'
+  } finally {
+    reusingId.value = null
   }
 }
 
@@ -95,6 +116,26 @@ async function remove(attachment: Attachment) {
           </svg>
         </button>
       </div>
+    </div>
+
+    <div
+      v-if="!readonly && attachments.length === 0 && reusable?.attachments.length"
+      class="flex flex-wrap items-center gap-1.5 mb-1.5"
+    >
+      <span class="text-xs text-gray-400">Dari {{ formatPeriodeSingkat(reusable.periode_bulan, reusable.periode_tahun) }}:</span>
+      <button
+        v-for="f in reusable.attachments"
+        :key="f.id"
+        type="button"
+        :disabled="reusingId !== null"
+        class="inline-flex items-center gap-1 border border-dashed border-brand-300 text-brand-700 hover:bg-brand-50 disabled:opacity-50 rounded-md pl-1.5 pr-2 py-1 text-xs max-w-[240px]"
+        @click="reuse(f)"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+        </svg>
+        <span class="truncate">{{ reusingId === f.id ? 'Memakai...' : `Pakai lagi: ${f.original_name}` }}</span>
+      </button>
     </div>
 
     <label

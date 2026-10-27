@@ -6,6 +6,19 @@ export interface Attachment {
   size: number
 }
 
+export interface ReusableFile {
+  id: number
+  original_name: string
+  mime_type: string
+  size: number
+}
+
+export interface ReusableInfo {
+  periode_bulan: number
+  periode_tahun: number
+  attachments: ReusableFile[]
+}
+
 export function groupAttachmentsByItem(attachments: Attachment[]): Record<number, Attachment[]> {
   const map: Record<number, Attachment[]> = {}
   for (const a of attachments) {

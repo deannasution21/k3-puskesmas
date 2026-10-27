@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AttachmentField from './AttachmentField.vue'
-import type { Attachment } from '../lib/attachments'
+import type { Attachment, ReusableInfo } from '../lib/attachments'
 
 interface Item {
   id: number
@@ -24,6 +24,7 @@ const props = defineProps<{
   attachments?: Record<number, Attachment[]>
   readonly?: boolean
   periode?: { bulan: number; tahun: number }
+  reusable?: Record<number, ReusableInfo>
 }>()
 
 const emit = defineEmits<{
@@ -129,6 +130,7 @@ function setAda(item: Item, ada: 'ada' | 'tidak_ada') {
             :attachments="attachments?.[item.id] ?? []"
             :readonly="readonly"
             :periode="periode"
+            :reusable="reusable?.[item.id]"
             @uploaded="(id, a) => emit('attachment-uploaded', id, a)"
             @deleted="(id, a) => emit('attachment-deleted', id, a)"
           />

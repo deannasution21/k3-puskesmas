@@ -127,4 +127,30 @@ class ObservationTest extends TestCase
             'answers' => [['item_id' => $item->id, 'ada' => 'ada', 'kondisi' => 'baik']],
         ])->assertStatus(422);
     }
+
+    public function test_reuse_attachment_copies_file_into_target_period(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        Carbon::setTestNow('2026-09-15');
+        $this->actingAsPuskesmas();
+        $item = ObservationItem::first();
+
+        $this->postJson('/api/observation/submissions', [
+            'answers' => [['item_id' => $item->id, 'ada' => 'ada', 'kondisi' => 'baik']],
+        ])->assertOk();
+        $uploadResponse = $this->post("/api/observation/items/{$item->id}/attachments", [
+            'files' => [\Illuminate\Http\UploadedFile::fake()->create('foto.jpg', 50, 'image/jpeg')],
+        ])->assertOk();
+        $sourceId = $uploadResponse->json('0.id');
+
+        Carbon::setTestNow('2026-10-10');
+
+        $this->postJson("/api/observation/items/{$item->id}/attachments/reuse", [
+            'attachment_id' => $sourceId,
+        ])->assertOk()->assertJsonPath('original_name', 'foto.jpg');
+
+        $this->getJson('/api/observation/submissions/current')
+            ->assertOk()
+            ->assertJsonCount(1, 'submission.attachments');
+    }
 }
