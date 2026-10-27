@@ -14,6 +14,8 @@ class StoreSubmissionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'periode_bulan' => ['nullable', 'integer', 'between:1,12'],
+            'periode_tahun' => ['nullable', 'integer', 'min:2020'],
             'answers' => ['required', 'array', 'min:1'],
             'answers.*.item_id' => ['required', 'integer', 'exists:questionnaire_items,id'],
             'answers.*.jawaban' => ['required', 'in:ya,tidak'],

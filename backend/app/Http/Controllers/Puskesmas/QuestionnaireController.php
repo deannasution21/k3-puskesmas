@@ -23,16 +23,19 @@ class QuestionnaireController extends Controller
     {
         $puskesmasId = $request->user()->puskesmas_id;
 
+        [$bulan, $tahun] = $this->resolveRequestedPeriode($request->query('periode'));
+
         $submission = QuestionnaireSubmission::with(['answers', 'attachments'])
             ->where('puskesmas_id', $puskesmasId)
-            ->where('periode_bulan', Periode::bulanSekarang())
-            ->where('periode_tahun', Periode::tahunSekarang())
+            ->where('periode_bulan', $bulan)
+            ->where('periode_tahun', $tahun)
             ->first();
 
         return response()->json([
-            'periode_bulan' => Periode::bulanSekarang(),
-            'periode_tahun' => Periode::tahunSekarang(),
+            'periode_bulan' => $bulan,
+            'periode_tahun' => $tahun,
             'submission' => $submission,
+            'editable_periods' => $this->editablePeriodsPayload(),
         ]);
     }
 
@@ -40,11 +43,16 @@ class QuestionnaireController extends Controller
     {
         $user = $request->user();
 
+        [$bulan, $tahun] = $this->resolveTargetPeriode(
+            $request->validated('periode_bulan'),
+            $request->validated('periode_tahun'),
+        );
+
         $submission = QuestionnaireSubmission::firstOrCreate(
             [
                 'puskesmas_id' => $user->puskesmas_id,
-                'periode_bulan' => Periode::bulanSekarang(),
-                'periode_tahun' => Periode::tahunSekarang(),
+                'periode_bulan' => $bulan,
+                'periode_tahun' => $tahun,
             ],
             ['user_id' => $user->id],
         );
@@ -87,11 +95,16 @@ class QuestionnaireController extends Controller
     {
         $user = $request->user();
 
+        [$bulan, $tahun] = $this->resolveTargetPeriode(
+            $request->validated('periode_bulan'),
+            $request->validated('periode_tahun'),
+        );
+
         $submission = QuestionnaireSubmission::firstOrCreate(
             [
                 'puskesmas_id' => $user->puskesmas_id,
-                'periode_bulan' => Periode::bulanSekarang(),
-                'periode_tahun' => Periode::tahunSekarang(),
+                'periode_bulan' => $bulan,
+                'periode_tahun' => $tahun,
             ],
             ['user_id' => $user->id],
         );
@@ -118,8 +131,7 @@ class QuestionnaireController extends Controller
 
         abort_unless($attachment->submission->puskesmas_id === $user->puskesmas_id, 403);
         abort_unless(
-            $attachment->submission->periode_bulan === Periode::bulanSekarang()
-                && $attachment->submission->periode_tahun === Periode::tahunSekarang(),
+            Periode::isEditable($attachment->submission->periode_bulan, $attachment->submission->periode_tahun),
             403,
             'Lampiran periode lalu tidak dapat dihapus.',
         );
@@ -141,5 +153,54 @@ class QuestionnaireController extends Controller
         return Storage::disk('local')->response($attachment->path, $attachment->original_name, [
             'Content-Type' => $attachment->mime_type,
         ]);
+    }
+
+    /**
+     * Resolve periode dari query string "current" (format YYYY-MM, opsional).
+     * Tanpa parameter -> bulan berjalan. Dengan parameter -> harus termasuk
+     * dalam rentang periode yang sedang bisa diisi/diubah.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function resolveRequestedPeriode(?string $periodeQuery): array
+    {
+        if (! $periodeQuery) {
+            return [Periode::bulanSekarang(), Periode::tahunSekarang()];
+        }
+
+        [$bulan, $tahun] = Periode::parse($periodeQuery);
+        abort_unless(Periode::isEditable($bulan, $tahun), 422, 'Periode ini tidak tersedia untuk diisi.');
+
+        return [$bulan, $tahun];
+    }
+
+    /**
+     * Resolve periode target untuk store()/uploadAttachment(). Tanpa periode
+     * -> bulan berjalan. Dengan periode -> harus termasuk dalam rentang yang
+     * sedang bisa diisi/diubah (lihat Periode::editableRange()).
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function resolveTargetPeriode(?int $bulan, ?int $tahun): array
+    {
+        if ($bulan === null && $tahun === null) {
+            return [Periode::bulanSekarang(), Periode::tahunSekarang()];
+        }
+
+        abort_unless($bulan !== null && $tahun !== null, 422, 'Periode tidak lengkap.');
+        abort_unless(Periode::isEditable($bulan, $tahun), 422, 'Periode ini tidak dapat diisi/diubah.');
+
+        return [$bulan, $tahun];
+    }
+
+    /**
+     * @return list<array{bulan: int, tahun: int, label: string}>
+     */
+    private function editablePeriodsPayload(): array
+    {
+        return array_map(
+            fn (array $p) => ['bulan' => $p['bulan'], 'tahun' => $p['tahun'], 'label' => Periode::format($p['bulan'], $p['tahun'])],
+            Periode::editablePeriods(),
+        );
     }
 }

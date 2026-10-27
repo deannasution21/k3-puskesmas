@@ -11,6 +11,12 @@ const emit = defineEmits<{
   'update:modelValue': [value: { bulan: number; tahun: number }]
 }>()
 
+// Data aplikasi resmi dimulai September 2026 (data sebelumnya adalah data
+// uji/dummy dan sudah dihapus) — filter bulan tidak pernah mundur dari sini.
+const DATA_START_BULAN = 9
+const DATA_START_TAHUN = 2026
+const DATA_START_INDEX = DATA_START_TAHUN * 12 + DATA_START_BULAN
+
 const options = computed(() => {
   const count = props.monthsBack ?? 12
   const now = new Date()
@@ -20,6 +26,7 @@ const options = computed(() => {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
     const bulan = d.getMonth() + 1
     const tahun = d.getFullYear()
+    if (tahun * 12 + bulan < DATA_START_INDEX) break
     const label = i === 0 ? `(Bulan Ini) ${formatPeriode(bulan, tahun)}` : formatPeriode(bulan, tahun)
     list.push({ key: `${tahun}-${bulan}`, bulan, tahun, label })
   }

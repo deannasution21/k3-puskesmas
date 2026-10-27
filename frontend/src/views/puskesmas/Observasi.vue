@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Swal from 'sweetalert2'
 import api from '../../lib/api'
-import { formatPeriode } from '../../lib/periode'
+import { formatPeriode, periodeKey } from '../../lib/periode'
 import { extractErrorMessage } from '../../lib/errors'
 import ObservationForm, { type ObservationAnswer } from '../../components/ObservationForm.vue'
 import { groupAttachmentsByItem, type Attachment } from '../../lib/attachments'
@@ -17,26 +17,34 @@ interface Item {
   skala_kondisi: 'baik_buruk' | 'baik_rusak_ringan_rusak_berat'
 }
 
+interface EditablePeriode {
+  bulan: number
+  tahun: number
+  label: string
+}
+
 const items = ref<Item[]>([])
 const answers = ref<Record<number, ObservationAnswer>>({})
 const attachmentsByItem = ref<Record<number, Attachment[]>>({})
 const tanggalObservasi = ref('')
 const periodeBulan = ref(0)
 const periodeTahun = ref(0)
+const editablePeriods = ref<EditablePeriode[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const savedAt = ref<string | null>(null)
 const error = ref('')
 
-async function load() {
+async function load(periode?: string) {
   loading.value = true
   const [itemsRes, currentRes] = await Promise.all([
     api.get('/api/observation/items'),
-    api.get('/api/observation/submissions/current'),
+    api.get('/api/observation/submissions/current', { params: periode ? { periode } : {} }),
   ])
   items.value = itemsRes.data
   periodeBulan.value = currentRes.data.periode_bulan
   periodeTahun.value = currentRes.data.periode_tahun
+  editablePeriods.value = currentRes.data.editable_periods ?? []
 
   const submission = currentRes.data.submission
   tanggalObservasi.value = submission?.tanggal_observasi?.slice(0, 10) ?? ''
@@ -47,7 +55,13 @@ async function load() {
   }
   answers.value = map
   attachmentsByItem.value = groupAttachmentsByItem(submission?.attachments ?? [])
+  savedAt.value = null
   loading.value = false
+}
+
+function onPeriodeChange(e: Event) {
+  const value = (e.target as HTMLSelectElement).value
+  load(value)
 }
 
 function onAttachmentUploaded(itemId: number, newAttachments: Attachment[]) {
@@ -101,6 +115,8 @@ async function save() {
   saving.value = true
   try {
     await api.post('/api/observation/submissions', {
+      periode_bulan: periodeBulan.value,
+      periode_tahun: periodeTahun.value,
       tanggal_observasi: tanggalObservasi.value || null,
       answers: payload,
     })
@@ -144,6 +160,25 @@ onMounted(load)
     <div v-if="loading" class="text-sm text-gray-400">Memuat...</div>
 
     <template v-else>
+      <div
+        v-if="editablePeriods.length > 1"
+        class="flex items-center justify-between flex-wrap gap-3 bg-amber-50 border border-amber-300 rounded-lg px-4 py-3"
+      >
+        <div class="text-sm text-amber-900">
+          <p class="font-semibold">Mekanisme darurat pengisian</p>
+          <p class="mt-0.5">Untuk sementara, Anda dapat mengisi/mengubah beberapa periode sekaligus: {{ editablePeriods.map((p) => p.label).reverse().join(', ') }}.</p>
+        </div>
+        <select
+          :value="periodeKey(periodeBulan, periodeTahun)"
+          class="text-sm font-medium border border-amber-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+          @change="onPeriodeChange"
+        >
+          <option v-for="p in editablePeriods" :key="periodeKey(p.bulan, p.tahun)" :value="periodeKey(p.bulan, p.tahun)">
+            {{ p.label }}
+          </option>
+        </select>
+      </div>
+
       <div class="flex items-start gap-2 bg-brand-50 border border-brand-200 rounded-lg px-4 py-2.5 text-sm text-brand-800">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
@@ -167,6 +202,7 @@ onMounted(load)
         :items="items"
         v-model="answers"
         :attachments="attachmentsByItem"
+        :periode="{ bulan: periodeBulan, tahun: periodeTahun }"
         @attachment-uploaded="onAttachmentUploaded"
         @attachment-deleted="onAttachmentDeleted"
       />

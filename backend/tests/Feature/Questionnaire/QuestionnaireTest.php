@@ -3,6 +3,7 @@
 namespace Tests\Feature\Questionnaire;
 
 use App\Models\Puskesmas;
+use Carbon\Carbon;
 use Database\Seeders\QuestionnaireItemSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,6 +16,12 @@ class QuestionnaireTest extends TestCase
     {
         parent::setUp();
         $this->seed(QuestionnaireItemSeeder::class);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 
     public function test_puskesmas_can_list_56_active_items(): void
@@ -85,6 +92,61 @@ class QuestionnaireTest extends TestCase
         $this->postJson('/api/questionnaire/submissions', [
             'answers' => [['item_id' => 1, 'jawaban' => 'mungkin']],
         ])->assertStatus(422);
+    }
+
+    public function test_outside_emergency_window_only_current_month_is_editable(): void
+    {
+        Carbon::setTestNow('2026-05-15');
+        $this->actingAsPuskesmas();
+
+        $this->postJson('/api/questionnaire/submissions', [
+            'periode_bulan' => 4,
+            'periode_tahun' => 2026,
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertStatus(422);
+
+        $this->postJson('/api/questionnaire/submissions', [
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertOk();
+    }
+
+    public function test_emergency_window_allows_filling_back_to_september(): void
+    {
+        Carbon::setTestNow('2026-11-10');
+        $this->actingAsPuskesmas();
+
+        $this->postJson('/api/questionnaire/submissions', [
+            'periode_bulan' => 9,
+            'periode_tahun' => 2026,
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertOk();
+
+        $this->getJson('/api/questionnaire/submissions/current?periode=2026-09')
+            ->assertOk()
+            ->assertJsonPath('periode_bulan', 9)
+            ->assertJsonCount(1, 'submission.answers');
+    }
+
+    public function test_emergency_window_rejects_periode_before_floor(): void
+    {
+        Carbon::setTestNow('2026-10-05');
+        $this->actingAsPuskesmas();
+
+        $this->postJson('/api/questionnaire/submissions', [
+            'periode_bulan' => 8,
+            'periode_tahun' => 2026,
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertStatus(422);
+    }
+
+    public function test_editable_periods_payload_reflects_emergency_window(): void
+    {
+        Carbon::setTestNow('2026-11-01');
+        $this->actingAsPuskesmas();
+
+        $this->getJson('/api/questionnaire/submissions/current')
+            ->assertOk()
+            ->assertJsonCount(3, 'editable_periods');
     }
 
     public function test_dinas_cannot_access_puskesmas_questionnaire_endpoints(): void

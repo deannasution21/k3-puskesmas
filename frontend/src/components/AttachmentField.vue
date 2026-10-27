@@ -8,6 +8,7 @@ const props = defineProps<{
   itemId: number
   attachments: Attachment[]
   readonly?: boolean
+  periode?: { bulan: number; tahun: number }
 }>()
 
 const emit = defineEmits<{
@@ -29,6 +30,10 @@ async function onFilesPicked(e: Event) {
 
   const form = new FormData()
   Array.from(files).forEach((f) => form.append('files[]', f))
+  if (props.periode) {
+    form.append('periode_bulan', String(props.periode.bulan))
+    form.append('periode_tahun', String(props.periode.tahun))
+  }
 
   uploading.value = true
   error.value = ''

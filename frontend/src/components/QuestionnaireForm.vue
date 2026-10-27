@@ -16,6 +16,7 @@ const props = defineProps<{
   modelValue: Record<number, 'ya' | 'tidak' | undefined>
   attachments?: Record<number, Attachment[]>
   readonly?: boolean
+  periode?: { bulan: number; tahun: number }
 }>()
 
 const emit = defineEmits<{
@@ -81,6 +82,7 @@ function setJawaban(itemId: number, jawaban: 'ya' | 'tidak') {
             :item-id="item.id"
             :attachments="attachments?.[item.id] ?? []"
             :readonly="readonly"
+            :periode="periode"
             @uploaded="(id, a) => emit('attachment-uploaded', id, a)"
             @deleted="(id, a) => emit('attachment-deleted', id, a)"
           />
