@@ -45,7 +45,7 @@ async function load() {
   loading.value = false
 }
 
-function onAttachmentAdded(itemId: number, newAttachments: Attachment[]) {
+function onAttachmentUploaded(itemId: number, newAttachments: Attachment[]) {
   attachmentsByItem.value = {
     ...attachmentsByItem.value,
     [itemId]: [...(attachmentsByItem.value[itemId] ?? []), ...newAttachments],
@@ -139,7 +139,7 @@ onMounted(load)
         :items="items"
         v-model="answers"
         :attachments="attachmentsByItem"
-        @attachment-added="onAttachmentAdded"
+        @attachment-uploaded="onAttachmentUploaded"
         @attachment-deleted="onAttachmentDeleted"
       />
 
