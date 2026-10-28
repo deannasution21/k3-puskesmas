@@ -13,12 +13,11 @@ class PuskesmasSeeder extends Seeder
     /**
      * Data resmi 23 Puskesmas se-Kota Pontianak (data-puskesmas-pontianak.pdf).
      * Setiap Puskesmas otomatis dibuatkan 1 akun login (username = slug nama singkat).
-     * Password default sementara, wajib diganti oleh Dinas setelah login pertama.
+     * Password awal mengikuti format {username}2026, sesuai kredensial yang
+     * sudah dibagikan ke pihak Puskesmas — wajib diganti Dinas bila diperlukan.
      */
     public function run(): void
     {
-        $defaultPassword = Hash::make('puskesmas123');
-
         $puskesmasList = [
             ['nama' => 'Kampung Bali', 'alamat' => 'Jl. Jend Urip No. 79 Ptk Rt 02 Rw 04, Kel. Tengah, Kec. Pontianak Kota', 'kepala_puskesmas' => 'drg. Popong Solihat', 'no_hp' => '0561-738554', 'email' => 'puskesmaskampungbali@gmail.com', 'kode_puskesmas' => '1000080878'],
             ['nama' => 'Alianyang', 'alamat' => 'Jl. Pangeran Nata Kusuma, Kel. Sui Bangkong, Kec. Pontianak Kota', 'kepala_puskesmas' => 'drg. Alfonza Nunuk Utari', 'no_hp' => '0561-760407', 'email' => 'alianyang.pnkkota@gmail.com', 'kode_puskesmas' => '1000080775'],
@@ -63,7 +62,7 @@ class PuskesmasSeeder extends Seeder
                 ['puskesmas_id' => $puskesmas->id],
                 [
                     'username' => $username,
-                    'password' => $defaultPassword,
+                    'password' => Hash::make($username.'2026'),
                     'role' => 'puskesmas',
                 ],
             );
