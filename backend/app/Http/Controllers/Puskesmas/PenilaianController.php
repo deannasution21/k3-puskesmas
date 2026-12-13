@@ -11,8 +11,8 @@ class PenilaianController extends Controller
 {
     public function current(Request $request)
     {
-        $bulan = Periode::bulanSekarang();
-        $tahun = Periode::tahunSekarang();
+        $bulan = Periode::bulanPengisian();
+        $tahun = Periode::tahunPengisian();
 
         return response()->json(array_merge(
             ['periode_bulan' => $bulan, 'periode_tahun' => $tahun],

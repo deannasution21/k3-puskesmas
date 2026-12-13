@@ -250,7 +250,7 @@ class QuestionnaireController extends Controller
     private function resolveRequestedPeriode(?string $periodeQuery): array
     {
         if (! $periodeQuery) {
-            return [Periode::bulanSekarang(), Periode::tahunSekarang()];
+            return [Periode::bulanPengisian(), Periode::tahunPengisian()];
         }
 
         [$bulan, $tahun] = Periode::parse($periodeQuery);
@@ -269,7 +269,7 @@ class QuestionnaireController extends Controller
     private function resolveTargetPeriode(?int $bulan, ?int $tahun): array
     {
         if ($bulan === null && $tahun === null) {
-            return [Periode::bulanSekarang(), Periode::tahunSekarang()];
+            return [Periode::bulanPengisian(), Periode::tahunPengisian()];
         }
 
         abort_unless($bulan !== null && $tahun !== null, 422, 'Periode tidak lengkap.');

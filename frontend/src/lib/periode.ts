@@ -24,6 +24,17 @@ export function periodeKey(bulan: number, tahun: number): string {
 }
 
 /**
+ * Offset periode pengisian (harus sama dengan PERIODE_OFFSET_BULAN di backend).
+ * 1 = bulan lalu (default alur klien), 0 = bulan berjalan.
+ */
+export const PERIODE_OFFSET_BULAN = 1
+
+export function periodePengisian(base: Date = new Date()): { bulan: number; tahun: number } {
+  const d = new Date(base.getFullYear(), base.getMonth() - PERIODE_OFFSET_BULAN, 1)
+  return { bulan: d.getMonth() + 1, tahun: d.getFullYear() }
+}
+
+/**
  * Periode (bulan/tahun) yang disinkronkan ke query string URL (?bulan=&tahun=),
  * supaya filter periode tetap "nempel" saat pindah halaman (Dashboard <-> Daftar
  * Puskesmas <-> Rekap) dan tahan di-refresh/di-share sebagai link.
@@ -31,12 +42,12 @@ export function periodeKey(bulan: number, tahun: number): string {
 export function useQueryPeriode() {
   const route = useRoute()
   const router = useRouter()
-  const now = new Date()
+  const def = periodePengisian()
 
   return computed({
     get: () => ({
-      bulan: Number(route.query.bulan) || now.getMonth() + 1,
-      tahun: Number(route.query.tahun) || now.getFullYear(),
+      bulan: Number(route.query.bulan) || def.bulan,
+      tahun: Number(route.query.tahun) || def.tahun,
     }),
     set: (value: { bulan: number; tahun: number }) => {
       router.replace({ query: { ...route.query, bulan: String(value.bulan), tahun: String(value.tahun) } })

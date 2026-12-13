@@ -94,11 +94,11 @@ onMounted(async () => {
           </p>
           <p class="text-sm mt-0.5" :class="isCritical ? 'text-red-700' : 'text-amber-700'">
             <template v-if="daysLeft > 0">
-              Sisa <strong>{{ daysLeft }} hari lagi</strong> sebelum periode {{ formatPeriode(periodeBulan, periodeTahun) }} ditutup.
-              Setelah itu, pengisian bulan ini tidak dapat lagi dilakukan.
+              Sisa <strong>{{ daysLeft }} hari lagi</strong> sebelum batas pengisian periode {{ formatPeriode(periodeBulan, periodeTahun) }} ditutup (akhir bulan berjalan).
+              Setelah itu, periode tersebut terkunci dan tidak dapat diubah lagi.
             </template>
             <template v-else>
-              Ini adalah <strong>hari terakhir</strong> periode {{ formatPeriode(periodeBulan, periodeTahun) }}. Segera selesaikan sebelum pukul 23:59.
+              Ini adalah <strong>hari terakhir</strong> batas pengisian periode {{ formatPeriode(periodeBulan, periodeTahun) }}. Segera selesaikan sebelum pukul 23:59.
             </template>
           </p>
         </div>
@@ -111,7 +111,7 @@ onMounted(async () => {
       <div v-if="penilaian" class="bg-white rounded-xl border border-gray-200 p-6">
         <div class="flex items-center justify-between flex-wrap gap-3">
           <div class="flex items-center gap-1.5">
-            <h2 class="font-semibold text-gray-900">Penilaian K3 Bulan Ini</h2>
+            <h2 class="font-semibold text-gray-900">Penilaian K3 {{ formatPeriode(periodeBulan, periodeTahun) }}</h2>
             <button
               type="button"
               class="text-gray-300 hover:text-brand-600 transition"
@@ -135,7 +135,7 @@ onMounted(async () => {
             </svg>
           </div>
           <p class="text-sm text-gray-500 leading-relaxed">
-            Skor K3 belum tersedia karena belum ada yang diisi bulan ini. Yuk mulai isi
+            Skor K3 belum tersedia karena belum ada yang diisi pada periode ini. Yuk mulai isi
             <strong class="text-gray-700">Kuesioner</strong> atau <strong class="text-gray-700">Observasi</strong> di bawah — skornya akan muncul otomatis di sini.
           </p>
         </div>
@@ -154,7 +154,7 @@ onMounted(async () => {
         <div class="space-y-4 text-sm text-gray-600 leading-relaxed">
           <p>
             Tenang, skor ini bukan buat menilai performa Puskesmas secara keras — ini cuma gambaran otomatis dari jawaban yang sudah diisi,
-            supaya lebih mudah lihat progres pengisian K3 bulan ini.
+            supaya lebih mudah lihat progres pengisian K3 pada periode ini.
           </p>
           <p>
             Setiap pertanyaan Kuesioner yang dijawab <strong class="text-green-700">"Ya"</strong>, atau item Observasi yang dijawab

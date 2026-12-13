@@ -21,8 +21,8 @@ class DashboardController extends Controller
 {
     public function summary(Request $request)
     {
-        $bulan = (int) $request->query('bulan', Periode::bulanSekarang());
-        $tahun = (int) $request->query('tahun', Periode::tahunSekarang());
+        $bulan = (int) $request->query('bulan', Periode::bulanPengisian());
+        $tahun = (int) $request->query('tahun', Periode::tahunPengisian());
 
         $totalPuskesmas = Puskesmas::count();
 
@@ -46,8 +46,8 @@ class DashboardController extends Controller
 
     public function puskesmasIndex(Request $request)
     {
-        $bulan = (int) $request->query('bulan', Periode::bulanSekarang());
-        $tahun = (int) $request->query('tahun', Periode::tahunSekarang());
+        $bulan = (int) $request->query('bulan', Periode::bulanPengisian());
+        $tahun = (int) $request->query('tahun', Periode::tahunPengisian());
 
         $questionnaireDone = QuestionnaireSubmission::where('periode_bulan', $bulan)
             ->where('periode_tahun', $tahun)->pluck('puskesmas_id')->flip();
@@ -180,8 +180,8 @@ class DashboardController extends Controller
 
     public function recap(Request $request)
     {
-        $bulan = (int) $request->query('bulan', Periode::bulanSekarang());
-        $tahun = (int) $request->query('tahun', Periode::tahunSekarang());
+        $bulan = (int) $request->query('bulan', Periode::bulanPengisian());
+        $tahun = (int) $request->query('tahun', Periode::tahunPengisian());
 
         $submissionIds = QuestionnaireSubmission::where('periode_bulan', $bulan)
             ->where('periode_tahun', $tahun)->pluck('id');
@@ -247,8 +247,8 @@ class DashboardController extends Controller
 
     public function recapKuesionerItemPuskesmas(Request $request, QuestionnaireItem $item)
     {
-        $bulan = (int) $request->query('bulan', Periode::bulanSekarang());
-        $tahun = (int) $request->query('tahun', Periode::tahunSekarang());
+        $bulan = (int) $request->query('bulan', Periode::bulanPengisian());
+        $tahun = (int) $request->query('tahun', Periode::tahunPengisian());
 
         $answers = QuestionnaireAnswer::where('item_id', $item->id)
             ->whereHas('submission', fn ($q) => $q->where('periode_bulan', $bulan)->where('periode_tahun', $tahun))
@@ -290,8 +290,8 @@ class DashboardController extends Controller
 
     public function recapObservasiItemPuskesmas(Request $request, ObservationItem $item)
     {
-        $bulan = (int) $request->query('bulan', Periode::bulanSekarang());
-        $tahun = (int) $request->query('tahun', Periode::tahunSekarang());
+        $bulan = (int) $request->query('bulan', Periode::bulanPengisian());
+        $tahun = (int) $request->query('tahun', Periode::tahunPengisian());
 
         $answers = ObservationAnswer::where('item_id', $item->id)
             ->whereHas('submission', fn ($q) => $q->where('periode_bulan', $bulan)->where('periode_tahun', $tahun))

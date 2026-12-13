@@ -55,7 +55,8 @@
 - `SESSION_DOMAIN=null`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`
 - `SANCTUM_STATEFUL_DOMAINS=k3puskesmasptk.my.id`, `FRONTEND_URL=https://k3puskesmasptk.my.id`
 - `FILESYSTEM_DISK=local` (lampiran tersimpan di `storage/app/private`)
-- Timezone aplikasi: **UTC** (`config/app.php` hardcoded) — "bulan berjalan" mengikuti UTC.
+- `PERIODE_OFFSET_BULAN=1` → periode pengisian = **bulan lalu** (0 = bulan berjalan). Ubah di `.env` bila aturan klien berubah.
+- Perhitungan periode memakai zona **Asia/Jakarta** (`app/Support/Periode.php`); timezone global app tetap UTC.
 
 ## 7. Database
 
@@ -152,7 +153,9 @@ tail -n 50 /var/www/k3-puskesmas/backend/storage/logs/laravel.log
   `curl -I https://k3puskesmasptk.my.id/spa/assets/<file>.js` harus `text/javascript`.
 - **`storage:link` "already exists"**: aman, abaikan.
 - **Dev frontend lokal**: Vite harus port **5173** dan `SANCTUM_STATEFUL_DOMAINS=localhost:5173`; kalau port beda → login 500.
-- **Timezone UTC** (bukan WIB): sekitar pergantian bulan WIB (00:00–07:00) "bulan berjalan" bisa masih bulan sebelumnya.
+- **Periode pengisian = bulan lalu** (default, `PERIODE_OFFSET_BULAN=1`), dihitung di zona **Asia/Jakarta**:
+  mis. Desember 2026 → November 2026; Januari 2027 → Desember 2026. Mengisi bulan berjalan ditolak (422).
+  Ubah offset di `backend/.env` bila aturan klien berubah, lalu `php artisan config:cache`.
 - **Push sebelum redeploy**: server menarik `origin/main`. Commit lokal wajib di-push dulu.
 
 ## 15. Riwayat Perubahan Infra

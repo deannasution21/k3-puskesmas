@@ -94,44 +94,49 @@ class QuestionnaireTest extends TestCase
         ])->assertStatus(422);
     }
 
-    public function test_outside_emergency_window_only_current_month_is_editable(): void
+    public function test_only_previous_month_is_editable(): void
     {
         Carbon::setTestNow('2026-05-15');
         $this->actingAsPuskesmas();
 
+        // Bulan lalu (April) boleh diisi.
         $this->postJson('/api/questionnaire/submissions', [
             'periode_bulan' => 4,
             'periode_tahun' => 2026,
             'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
-        ])->assertStatus(422);
-
-        $this->postJson('/api/questionnaire/submissions', [
-            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
         ])->assertOk();
+
+        // Bulan berjalan (Mei) tidak boleh diisi.
+        $this->postJson('/api/questionnaire/submissions', [
+            'periode_bulan' => 5,
+            'periode_tahun' => 2026,
+            'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
+        ])->assertStatus(422);
     }
 
-    public function test_emergency_window_allows_filling_back_to_september(): void
+    public function test_default_target_is_previous_month(): void
     {
         Carbon::setTestNow('2026-11-10');
         $this->actingAsPuskesmas();
 
+        // Tanpa periode eksplisit -> tersimpan ke bulan lalu (Oktober).
         $this->postJson('/api/questionnaire/submissions', [
-            'periode_bulan' => 9,
-            'periode_tahun' => 2026,
             'answers' => [['item_id' => 1, 'jawaban' => 'ya']],
         ])->assertOk();
 
-        $this->getJson('/api/questionnaire/submissions/current?periode=2026-09')
+        $this->getJson('/api/questionnaire/submissions/current')
             ->assertOk()
-            ->assertJsonPath('periode_bulan', 9)
+            ->assertJsonPath('periode_bulan', 10)
+            ->assertJsonPath('periode_tahun', 2026)
             ->assertJsonCount(1, 'submission.answers');
     }
 
-    public function test_emergency_window_rejects_periode_before_floor(): void
+    public function test_rejects_period_older_than_previous_month(): void
     {
-        Carbon::setTestNow('2026-10-05');
+        Carbon::setTestNow('2026-11-05');
         $this->actingAsPuskesmas();
 
+        // Agustus lebih lama dari bulan lalu (Oktober) -> ditolak.
         $this->postJson('/api/questionnaire/submissions', [
             'periode_bulan' => 8,
             'periode_tahun' => 2026,
@@ -139,20 +144,33 @@ class QuestionnaireTest extends TestCase
         ])->assertStatus(422);
     }
 
-    public function test_editable_periods_payload_reflects_emergency_window(): void
+    public function test_editable_periods_is_single_previous_month(): void
     {
         Carbon::setTestNow('2026-11-01');
         $this->actingAsPuskesmas();
 
         $this->getJson('/api/questionnaire/submissions/current')
             ->assertOk()
-            ->assertJsonCount(3, 'editable_periods');
+            ->assertJsonCount(1, 'editable_periods')
+            ->assertJsonPath('editable_periods.0.bulan', 10)
+            ->assertJsonPath('editable_periods.0.tahun', 2026);
+    }
+
+    public function test_january_rolls_over_to_december_previous_year(): void
+    {
+        Carbon::setTestNow('2027-01-05');
+        $this->actingAsPuskesmas();
+
+        $this->getJson('/api/questionnaire/submissions/current')
+            ->assertOk()
+            ->assertJsonPath('periode_bulan', 12)
+            ->assertJsonPath('periode_tahun', 2026);
     }
 
     public function test_reusable_attachments_suggests_most_recent_prior_period(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
-        Carbon::setTestNow('2026-09-15');
+        Carbon::setTestNow('2026-10-15');
         $this->actingAsPuskesmas();
 
         $this->postJson('/api/questionnaire/submissions', [
@@ -162,7 +180,7 @@ class QuestionnaireTest extends TestCase
             'files' => [\Illuminate\Http\UploadedFile::fake()->create('pernyataan.pdf', 50, 'application/pdf')],
         ])->assertOk();
 
-        Carbon::setTestNow('2026-10-10');
+        Carbon::setTestNow('2026-11-10');
 
         $response = $this->getJson('/api/questionnaire/attachments/reusable')->assertOk();
         $data = $response->json();
@@ -175,7 +193,7 @@ class QuestionnaireTest extends TestCase
     public function test_reuse_attachment_copies_file_into_target_period(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
-        Carbon::setTestNow('2026-09-15');
+        Carbon::setTestNow('2026-10-15');
         $this->actingAsPuskesmas();
 
         $this->postJson('/api/questionnaire/submissions', [
@@ -186,7 +204,7 @@ class QuestionnaireTest extends TestCase
         ])->assertOk();
         $sourceId = $uploadResponse->json('0.id');
 
-        Carbon::setTestNow('2026-10-10');
+        Carbon::setTestNow('2026-11-10');
 
         $this->postJson('/api/questionnaire/items/1/attachments/reuse', [
             'attachment_id' => $sourceId,
@@ -200,7 +218,7 @@ class QuestionnaireTest extends TestCase
     public function test_cannot_reuse_another_puskesmas_attachment(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
-        Carbon::setTestNow('2026-09-15');
+        Carbon::setTestNow('2026-10-15');
         $puskesmasA = Puskesmas::factory()->create();
         $this->actingAsPuskesmas($puskesmasA);
         $this->postJson('/api/questionnaire/submissions', [
@@ -211,7 +229,7 @@ class QuestionnaireTest extends TestCase
         ])->assertOk();
         $sourceId = $uploadResponse->json('0.id');
 
-        Carbon::setTestNow('2026-10-10');
+        Carbon::setTestNow('2026-11-10');
         $this->actingAsPuskesmas();
 
         $this->postJson('/api/questionnaire/items/1/attachments/reuse', [

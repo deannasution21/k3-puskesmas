@@ -84,43 +84,52 @@ class ObservationTest extends TestCase
         ])->assertOk();
     }
 
-    public function test_outside_emergency_window_only_current_month_is_editable(): void
+    public function test_only_previous_month_is_editable(): void
     {
         Carbon::setTestNow('2026-05-15');
         $this->actingAsPuskesmas();
         $item = ObservationItem::first();
 
+        // Bulan lalu (April) boleh diisi.
         $this->postJson('/api/observation/submissions', [
             'periode_bulan' => 4,
+            'periode_tahun' => 2026,
+            'answers' => [['item_id' => $item->id, 'ada' => 'ada', 'kondisi' => 'baik']],
+        ])->assertOk();
+
+        // Bulan berjalan (Mei) tidak boleh diisi.
+        $this->postJson('/api/observation/submissions', [
+            'periode_bulan' => 5,
             'periode_tahun' => 2026,
             'answers' => [['item_id' => $item->id, 'ada' => 'ada', 'kondisi' => 'baik']],
         ])->assertStatus(422);
     }
 
-    public function test_emergency_window_allows_filling_back_to_september(): void
+    public function test_default_target_is_previous_month(): void
     {
         Carbon::setTestNow('2026-10-20');
         $this->actingAsPuskesmas();
         $item = ObservationItem::first();
 
+        // Tanpa periode eksplisit -> tersimpan ke bulan lalu (September).
         $this->postJson('/api/observation/submissions', [
-            'periode_bulan' => 9,
-            'periode_tahun' => 2026,
             'answers' => [['item_id' => $item->id, 'ada' => 'ada', 'kondisi' => 'baik']],
         ])->assertOk();
 
-        $this->getJson('/api/observation/submissions/current?periode=2026-09')
+        $this->getJson('/api/observation/submissions/current')
             ->assertOk()
             ->assertJsonPath('periode_bulan', 9)
+            ->assertJsonPath('periode_tahun', 2026)
             ->assertJsonCount(1, 'submission.answers');
     }
 
-    public function test_emergency_window_rejects_periode_before_floor(): void
+    public function test_rejects_period_older_than_previous_month(): void
     {
         Carbon::setTestNow('2026-11-05');
         $this->actingAsPuskesmas();
         $item = ObservationItem::first();
 
+        // Agustus lebih lama dari bulan lalu (Oktober) -> ditolak.
         $this->postJson('/api/observation/submissions', [
             'periode_bulan' => 8,
             'periode_tahun' => 2026,
@@ -131,7 +140,7 @@ class ObservationTest extends TestCase
     public function test_reuse_attachment_copies_file_into_target_period(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
-        Carbon::setTestNow('2026-09-15');
+        Carbon::setTestNow('2026-10-15');
         $this->actingAsPuskesmas();
         $item = ObservationItem::first();
 
@@ -143,7 +152,7 @@ class ObservationTest extends TestCase
         ])->assertOk();
         $sourceId = $uploadResponse->json('0.id');
 
-        Carbon::setTestNow('2026-10-10');
+        Carbon::setTestNow('2026-11-10');
 
         $this->postJson("/api/observation/items/{$item->id}/attachments/reuse", [
             'attachment_id' => $sourceId,

@@ -26,7 +26,7 @@ onMounted(async () => {
     <div>
       <h1 class="text-xl font-bold text-gray-900">Riwayat Kuesioner K3</h1>
       <RouterLink to="/puskesmas/kuesioner" class="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline mt-1">
-        &larr; Kembali ke pengisian bulan ini
+        &larr; Kembali ke pengisian bulan lalu
       </RouterLink>
     </div>
 

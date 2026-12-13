@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatPeriode } from '../lib/periode'
+import { formatPeriode, periodePengisian } from '../lib/periode'
 
 const props = defineProps<{
   modelValue: { bulan: number; tahun: number }
@@ -19,15 +19,16 @@ const DATA_START_INDEX = DATA_START_TAHUN * 12 + DATA_START_BULAN
 
 const options = computed(() => {
   const count = props.monthsBack ?? 12
-  const now = new Date()
+  const anchor = periodePengisian()
   const list: { key: string; bulan: number; tahun: number; label: string }[] = []
 
   for (let i = 0; i < count; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    // anchor.bulan bernilai 1-12; kurangi 1 agar cocok dengan argumen month (0-11).
+    const d = new Date(anchor.tahun, anchor.bulan - 1 - i, 1)
     const bulan = d.getMonth() + 1
     const tahun = d.getFullYear()
     if (tahun * 12 + bulan < DATA_START_INDEX) break
-    const label = i === 0 ? `(Bulan Ini) ${formatPeriode(bulan, tahun)}` : formatPeriode(bulan, tahun)
+    const label = i === 0 ? `(Bulan Lalu) ${formatPeriode(bulan, tahun)}` : formatPeriode(bulan, tahun)
     list.push({ key: `${tahun}-${bulan}`, bulan, tahun, label })
   }
 

@@ -7,14 +7,42 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class Periode
 {
+    /**
+     * Zona waktu acuan perhitungan periode (WIB). Dipakai agar batas bulan
+     * tidak meleset walau server/DB berjalan di UTC.
+     */
+    private const ZONA = 'Asia/Jakarta';
+
     public static function bulanSekarang(): int
     {
-        return (int) now()->format('n');
+        return (int) now(self::ZONA)->format('n');
     }
 
     public static function tahunSekarang(): int
     {
-        return (int) now()->format('Y');
+        return (int) now(self::ZONA)->format('Y');
+    }
+
+    /**
+     * Berapa bulan mundur periode yang boleh diisi (default 1 = bulan lalu).
+     * Bisa diubah lewat PERIODE_OFFSET_BULAN tanpa menyentuh kode.
+     */
+    public static function offsetBulan(): int
+    {
+        return max(0, (int) config('periode.offset_bulan', 1));
+    }
+
+    /**
+     * Bulan yang sedang menjadi target pengisian (default: bulan lalu).
+     */
+    public static function bulanPengisian(): int
+    {
+        return (int) now(self::ZONA)->startOfMonth()->subMonths(self::offsetBulan())->format('n');
+    }
+
+    public static function tahunPengisian(): int
+    {
+        return (int) now(self::ZONA)->startOfMonth()->subMonths(self::offsetBulan())->format('Y');
     }
 
     /**
@@ -37,37 +65,16 @@ class Periode
     }
 
     /**
-     * Mekanisme darurat: selama Oktober & November 2026, Puskesmas boleh
-     * mengisi/mengubah periode mulai September 2026 sampai bulan saat akses
-     * (bukan hanya bulan berjalan seperti biasa). Di luar jendela ini,
-     * perilaku normal berlaku: hanya bulan berjalan yang bisa diisi/diubah.
-     */
-    private const EMERGENCY_WINDOW = [
-        ['bulan' => 10, 'tahun' => 2026],
-        ['bulan' => 11, 'tahun' => 2026],
-    ];
-
-    private const EMERGENCY_FLOOR_BULAN = 9;
-
-    private const EMERGENCY_FLOOR_TAHUN = 2026;
-
-    /**
+     * Rentang periode yang boleh diisi/diubah. Saat ini tunggal: bulan lalu
+     * (lihat offsetBulan()), karena Puskesmas mengisi data setelah bulan
+     * berjalan selesai.
+     *
      * @return array{min: array{bulan: int, tahun: int}, max: array{bulan: int, tahun: int}}
      */
     public static function editableRange(): array
     {
-        $bulan = self::bulanSekarang();
-        $tahun = self::tahunSekarang();
-
-        $isEmergency = collect(self::EMERGENCY_WINDOW)
-            ->contains(fn (array $w) => $w['bulan'] === $bulan && $w['tahun'] === $tahun);
-
-        if ($isEmergency) {
-            return [
-                'min' => ['bulan' => self::EMERGENCY_FLOOR_BULAN, 'tahun' => self::EMERGENCY_FLOOR_TAHUN],
-                'max' => ['bulan' => $bulan, 'tahun' => $tahun],
-            ];
-        }
+        $bulan = self::bulanPengisian();
+        $tahun = self::tahunPengisian();
 
         return [
             'min' => ['bulan' => $bulan, 'tahun' => $tahun],

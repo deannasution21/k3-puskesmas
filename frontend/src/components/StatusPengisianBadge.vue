@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { periodePengisian } from '../lib/periode'
 
 const props = defineProps<{
   sudahIsi: boolean
@@ -12,10 +13,10 @@ const status = computed(() => {
     return { label: 'Sudah Mengisi', classes: 'bg-green-100 text-green-700', icon: 'check' }
   }
 
-  const now = new Date()
+  const pengisian = periodePengisian()
   const isPast =
-    props.periodeTahun < now.getFullYear() ||
-    (props.periodeTahun === now.getFullYear() && props.periodeBulan < now.getMonth() + 1)
+    props.periodeTahun * 12 + props.periodeBulan <
+    pengisian.tahun * 12 + pengisian.bulan
 
   if (isPast) {
     return { label: 'Tidak Mengisi', classes: 'bg-red-100 text-red-600', icon: 'x-red' }
