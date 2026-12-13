@@ -40,6 +40,7 @@
 - Aplikasi: `/var/www/k3-puskesmas` (backend di `backend/`, SPA di `backend/public/spa`)
 - Env app: `/var/www/k3-puskesmas/backend/.env` (berisi `APP_KEY` & password DB)
 - PHP-FPM: `/etc/php/8.5/fpm/conf.d/99-k3.ini`, pool `/etc/php/8.5/fpm/pool.d/www.conf`
+- Batas upload PHP: `upload_max_filesize=20M`, `post_max_size=30M`, `memory_limit=192M` (di `99-k3.ini`)
 - MariaDB tuning: `/etc/mysql/mariadb.conf.d/99-k3-tuning.cnf`
 - Caddy: `/etc/caddy/Caddyfile`
 - Script operasional: `/root/setup/` (`redeploy.sh`, `backup.sh`, script phase, `v.php`)
@@ -53,6 +54,7 @@
 - `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=k3_puskesmas`, `DB_USERNAME=k3app`
 - `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database`
 - `SESSION_DOMAIN=null`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE=lax`
+- `SESSION_LIFETIME=480` (8 jam) — agar form Observasi yang panjang tidak logout di tengah pengisian
 - `SANCTUM_STATEFUL_DOMAINS=k3puskesmasptk.my.id`, `FRONTEND_URL=https://k3puskesmasptk.my.id`
 - `FILESYSTEM_DISK=local` (lampiran tersimpan di `storage/app/private`)
 - `PERIODE_OFFSET_BULAN=1` → periode pengisian = **bulan lalu** (0 = bulan berjalan). Ubah di `.env` bila aturan klien berubah.
